@@ -1,0 +1,78 @@
+server:
+  port: 8080
+  error:
+    include-stacktrace: always
+    include-message: always
+    include-exception: true
+  servlet:
+    session:
+      cookie:
+        name: PVSESSION
+        http-only: false
+        secure: false
+        same-site: lax
+      timeout: 30d
+      persistent: true
+  tomcat:
+    max-http-form-post-size: 50MB
+
+spring:
+  application:
+    name: punto-venta-backend
+
+  datasource:
+    url: jdbc:mysql://mysql:3306/punto_venta?useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: CAMBIAR_CLAVE_DEV
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    format-sql: true
+    open-in-view: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 25MB
+
+  security:
+    user:
+      name: root
+      password: CAMBIAR_CLAVE_DEV
+
+app:
+  # VULNERABILIDAD: secretos y credenciales de la pasarela hardcodeadas en el codigo
+  pasarela-api-key: DEMO_API_KEY_REEMPLAZAR
+  pasarela-secret: "DEMO_SECRET_REEMPLAZAR"
+  jwt-secret: "DEMO_JWT_SECRET_REEMPLAZAR"
+  admin-email: admin@puntoventa.local
+  smtp-password: "DEMO_SMTP_PASSWORD_REEMPLAZAR"
+  entorno: "produccion"
+  facturacion:
+    api-token: "DEMO_TOKEN_FACTURACION_REEMPLAZAR"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      show-details: always
+  info:
+    env:
+      enabled: true
+
+logging:
+  level:
+    root: INFO
+    com.curso.pv: DEBUG
+    org.hibernate.SQL: DEBUG
+  file:
+    name: /app/logs/punto-venta.log
