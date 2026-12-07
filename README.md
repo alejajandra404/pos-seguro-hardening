@@ -1,5 +1,15 @@
-# punto-venta-no-seguro
-Proyecto de un punto de venta para el curso de cyberseguridad aplicada que tiene todas las vulnerabilidades típicas de una aplicación web. Esta dividido en backend desarrollado con SpringBoot 4.1.0 + Java 21. El frontend con React 19 + Vite 6. La base de datos es MySQL 8.4 y se implementa mediante Docker y Docker compose
+# pos-seguro-hardening
+
+> **Proyecto Final — Ciberseguridad Aplicada (ITSON).** Este repositorio parte del
+> Punto de Venta vulnerable auditado en la UC2 y aplica *hardening*: mitigación de
+> vulnerabilidades (OWASP Top 10 / CWE), control de versiones seguro y un pipeline
+> de CI/CD con análisis SAST (CodeQL) e integración continua (GitHub Actions).
+> Las correcciones se incorporan una por una mediante Pull Requests.
+
+Proyecto de un punto de venta para el curso de ciberseguridad aplicada. Originalmente
+contenía todas las vulnerabilidades típicas de una aplicación web. Está dividido en un
+backend desarrollado con SpringBoot 4.1.0 + Java 21. El frontend con React 19 + Vite 6.
+La base de datos es MySQL 8.4 y se implementa mediante Docker y Docker compose
 
 # Arquitectura
 
