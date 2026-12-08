@@ -76,19 +76,27 @@ private final VentaRepositorio ventas;
     }
 
     /**
-     * VULNERABILIDAD: al agregar al carrito se guarda el precio que envia el
-     * cliente, sin contrastarlo con el precio real del producto en la base.
+     * mitigacion v-03: el precio unitario se obtiene del producto en la base de
+     * datos a partir del productoId y se ignora el precio que manda el cliente
+     * asi ya no se puede comprar un producto a un precio falso como 0.01
      */
     @SuppressWarnings("unchecked")
     public List<Map<String, Object>> agregarAlCarrito(Long productoId, Integer cantidad,
                                                        BigDecimal precioCliente, HttpServletRequest request) {
         List<Map<String, Object>> carrito = carritoDe(request);
 
+        // buscamos el producto real y usamos su precio no el que llega del cliente
+        Producto producto = productos.findById(productoId).orElse(null);
+        if (producto == null) {
+            throw new RuntimeException("Producto no encontrado: " + productoId);
+        }
+        BigDecimal precioReal = producto.getPrecio();
+
         Map<String, Object> linea = new HashMap<>();
         linea.put("productoId", productoId);
         linea.put("cantidad", cantidad);
-        linea.put("precioUnit", precioCliente);
-        linea.put("subtotal", precioCliente.multiply(BigDecimal.valueOf(cantidad)));
+        linea.put("precioUnit", precioReal);
+        linea.put("subtotal", precioReal.multiply(BigDecimal.valueOf(cantidad)));
         carrito.add(linea);
 
         auditoria.registrar(usuarioActual.id(), usuarioActual.username(), "AGREGAR_CARRITO", "PRODUCTO",
