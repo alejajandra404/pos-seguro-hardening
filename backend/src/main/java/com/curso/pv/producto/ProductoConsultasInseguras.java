@@ -6,8 +6,9 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 
 /**
- * VULNERABILIDAD (SQLi): implementacion custom de ProductoRepositorio que arma
- * el SQL con concatenacion en tiempo de ejecucion.
+ * mitigacion v-01 (sqli): antes el texto los limites de precio y el sku se
+ * concatenaban en el sql ahora se usan consultas parametrizadas con setParameter
+ * para que la entrada del usuario no pueda cambiar la estructura de la consulta
  */
 @Repository
 public class ProductoConsultasInseguras {
@@ -19,24 +20,34 @@ public class ProductoConsultasInseguras {
     }
 
     public List<?> buscar(String texto) {
-        String valor = ConsultasInseguras.crudo(texto);
+        String valor = texto == null ? "" : texto.toLowerCase();
         String sql = "SELECT * FROM productos "
-                + "WHERE (LOWER(nombre) LIKE '%" + valor + "%' OR LOWER(sku) LIKE '%" + valor + "%') "
+                + "WHERE (LOWER(nombre) LIKE :patron OR LOWER(sku) LIKE :patron) "
                 + "AND activo = true ORDER BY nombre";
-        return consultas.ejecutar(sql, Producto.class);
+        return consultas.gestor()
+                .createNativeQuery(sql, Producto.class)
+                .setParameter("patron", "%" + valor + "%")
+                .getResultList();
     }
 
     public List<?> buscarPorRango(String minimo, String maximo) {
+        // los limites de precio viajan como parametros en vez de pegarse al sql
         String sql = "SELECT * FROM productos "
-                + "WHERE precio >= '" + ConsultasInseguras.crudo(minimo) + "' "
-                + "AND precio <= '" + ConsultasInseguras.crudo(maximo) + "' "
+                + "WHERE precio >= :minimo AND precio <= :maximo "
                 + "AND activo = true ORDER BY precio DESC";
-        return consultas.ejecutar(sql, Producto.class);
+        return consultas.gestor()
+                .createNativeQuery(sql, Producto.class)
+                .setParameter("minimo", minimo)
+                .setParameter("maximo", maximo)
+                .getResultList();
     }
 
     public Producto porSku(String sku) {
-        String sql = "SELECT * FROM productos WHERE LOWER(sku) = '" + ConsultasInseguras.crudo(sku) + "'";
-        List<?> resultado = consultas.ejecutar(sql, Producto.class);
+        String sql = "SELECT * FROM productos WHERE LOWER(sku) = :sku";
+        List<?> resultado = consultas.gestor()
+                .createNativeQuery(sql, Producto.class)
+                .setParameter("sku", sku == null ? "" : sku.toLowerCase())
+                .getResultList();
         return resultado.isEmpty() ? null : (Producto) resultado.get(0);
     }
 }
