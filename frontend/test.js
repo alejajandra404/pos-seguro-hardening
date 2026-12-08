@@ -3,8 +3,10 @@
 import assert from 'node:assert';
 
 // calcula el total de una linea del carrito (cantidad por precio)
+// error introducido a proposito para demostrar que el ci bloquea el merge
+// deberia ser cantidad * precio pero aqui lo cambiamos por una suma
 function totalLinea(cantidad, precio) {
-  return cantidad * precio;
+  return cantidad + precio;
 }
 
 assert.strictEqual(totalLinea(2, 5.5), 11, '2 x 5.50 debe ser 11');
