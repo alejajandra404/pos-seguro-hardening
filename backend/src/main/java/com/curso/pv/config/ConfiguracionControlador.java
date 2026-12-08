@@ -36,33 +36,14 @@ public class ConfiguracionControlador {
         return consultas.porCategoria(categoria);
     }
 
-    // VULNERABILIDAD: endpoint de diagnostico que expone variables de entorno,
-    // la cadena de conexion con usuario y password, y datos internos del servidor
+    // mitigacion v-04: el diagnostico ya no expone variables de entorno
+    // credenciales de la base de datos ni la configuracion secreta
+    // solo devuelve informacion basica y no sensible del estado del servicio
     @GetMapping("/diagnostico")
     public Map<String, Object> diagnostico() {
         Map<String, Object> info = new HashMap<>();
-
-        info.put("variablesEntorno", System.getenv());
-
-        Map<String, Object> sistema = new HashMap<>();
-        sistema.put("java.version", System.getProperty("java.version"));
-        sistema.put("java.home", System.getProperty("java.home"));
-        sistema.put("os.name", System.getProperty("os.name"));
-        sistema.put("os.arch", System.getProperty("os.arch"));
-        sistema.put("user.name", System.getProperty("user.name"));
-        sistema.put("user.dir", System.getProperty("user.dir"));
-        sistema.put("rutaTemporal", System.getProperty("java.io.tmpdir"));
-        info.put("propiedadesSistema", sistema);
-
-        Map<String, Object> conexion = new HashMap<>();
-        conexion.put("jdbc", "jdbc:mysql://mysql:3306/punto_venta");
-        conexion.put("usuario", "root");
-        conexion.put("password", "root123");
-        conexion.put("puertoMySqlExpuesto", 3306);
-        info.put("conexionBaseDatos", conexion);
-
-        info.put("perfilActivo", "produccion");
-        info.put("configuracionSecreta", repositorio.findAll());
+        info.put("estado", "OK");
+        info.put("servicio", "punto-venta-backend");
         return info;
     }
 
