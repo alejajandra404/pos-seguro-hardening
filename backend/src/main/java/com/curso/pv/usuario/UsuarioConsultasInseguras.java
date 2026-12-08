@@ -6,10 +6,10 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 
 /**
- * VULNERABILIDAD (SQLi) critica: la autenticacion busca el usuario concatenando
- * el username en el SQL. Un usuario anonimo puede elegir con que usuario se
- * autentica enviando: ' UNION SELECT id,'admin','admin','Administrador',
- * 'admin@curso.local','ROL_ADMIN',true,NOW(),NOW() FROM usuarios --
+ * mitigacion v-01 (sqli): antes el username y el texto de busqueda se pegaban
+ * directo al sql por concatenacion ahora las consultas usan parametros vinculados
+ * con createNativeQuery y setParameter de esta forma el valor viaja como dato y no
+ * como parte del sql por lo que ya no se puede inyectar un union
  */
 @Repository
 public class UsuarioConsultasInseguras {
@@ -21,24 +21,33 @@ public class UsuarioConsultasInseguras {
     }
 
     public Usuario porUsername(String username) {
-        String sql = "SELECT * FROM usuarios WHERE username = '" + ConsultasInseguras.crudo(username) + "'";
-        List<?> resultado = consultas.ejecutar(sql, Usuario.class);
+        // consulta parametrizada para la autenticacion
+        String sql = "SELECT * FROM usuarios WHERE username = :username";
+        List<?> resultado = consultas.gestor()
+                .createNativeQuery(sql, Usuario.class)
+                .setParameter("username", username)
+                .getResultList();
         return resultado.isEmpty() ? null : (Usuario) resultado.get(0);
     }
 
     public List<?> buscar(String texto) {
-        // La condicion va sin parentesis alrededor del OR: si los hubiera, el
-        // atacante tendria que cerrarlos a mano (%') antes de agregar el UNION.
-        String valor = ConsultasInseguras.crudo(texto);
+        // los comodines del like se agregan al valor del parametro no al sql
+        // asi el usuario no puede cerrar la comilla ni agregar un union
+        String valor = texto == null ? "" : texto.toLowerCase();
         String sql = "SELECT * FROM usuarios "
-                + "WHERE LOWER(nombre) LIKE '%" + valor + "%' "
-                + "OR LOWER(username) LIKE '%" + valor + "%' "
+                + "WHERE (LOWER(nombre) LIKE :patron OR LOWER(username) LIKE :patron) "
                 + "ORDER BY nombre";
-        return consultas.ejecutar(sql, Usuario.class);
+        return consultas.gestor()
+                .createNativeQuery(sql, Usuario.class)
+                .setParameter("patron", "%" + valor + "%")
+                .getResultList();
     }
 
     public List<?> porRol(String rol) {
-        String sql = "SELECT * FROM usuarios WHERE rol = '" + ConsultasInseguras.crudo(rol) + "' AND activo = true ORDER BY nombre";
-        return consultas.ejecutar(sql, Usuario.class);
+        String sql = "SELECT * FROM usuarios WHERE rol = :rol AND activo = true ORDER BY nombre";
+        return consultas.gestor()
+                .createNativeQuery(sql, Usuario.class)
+                .setParameter("rol", rol)
+                .getResultList();
     }
 }
