@@ -5,6 +5,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
+import java.net.InetAddress;
+import java.net.URI;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -16,46 +18,70 @@ public class IntegracionServicio {
     private final RestTemplate cliente = new RestTemplate();
 
     /**
-     * VULNERABILIDAD (SSRF): el backend realiza la peticion a una URL que elige
-     * el usuario sin ninguna validacion. Permite:
-     *   - alcanzar servicios internos (localhost, red interna)
-     *   - consultar metadatos de la nube en 169.254.169.254
-     *   - leer archivos locales con el esquema file://
-     *   - redirigir el trafico a terceros (pivote para escanear puertos)
+     * mitigacion v-04 (ssrf): antes de hacer cualquier peticion validamos el destino
+     * solo se permite http o https y se bloquean las direcciones internas o privadas
+     * (localhost 127.0.0.1 rangos internos y metadatos de la nube)
+     * de esta forma el servidor ya no puede ser forzado a consultar servicios internos
      */
-    public Map<String, Object> consultarUrl(String url) {
+    private boolean destinoPermitido(String url) {
+        try {
+            URI uri = URI.create(url);
+            String esquema = uri.getScheme();
+            if (esquema == null || !(esquema.equalsIgnoreCase("http") || esquema.equalsIgnoreCase("https"))) {
+                return false;
+            }
+            String host = uri.getHost();
+            if (host == null) {
+                return false;
+            }
+            // resolvemos el host y bloqueamos loopback cualquier local enlace local y rangos privados
+            InetAddress ip = InetAddress.getByName(host);
+            if (ip.isLoopbackAddress() || ip.isAnyLocalAddress()
+                    || ip.isLinkLocalAddress() || ip.isSiteLocalAddress()) {
+                return false;
+            }
+            return true;
+        } catch (Exception error) {
+            return false;
+        }
+    }
+
+    // respuesta estandar cuando el destino no pasa la validacion
+    private Map<String, Object> destinoNoPermitido(String url) {
         Map<String, Object> respuesta = new HashMap<>();
+        respuesta.put("url", url);
+        respuesta.put("estado", "BLOQUEADO");
+        respuesta.put("error", "destino no permitido se bloquean direcciones internas o privadas");
+        return respuesta;
+    }
 
-        // VULNERABILIDAD: se registra la URL solicitada en el log
-        log.info("Consultando URL externa solicitada por el cliente: {}", url);
-
+    public Map<String, Object> consultarUrl(String url) {
+        if (!destinoPermitido(url)) {
+            return destinoNoPermitido(url);
+        }
+        Map<String, Object> respuesta = new HashMap<>();
+        log.info("consultando url externa permitida");
         try {
             String cuerpo = cliente.getForObject(url, String.class);
-
             respuesta.put("url", url);
             respuesta.put("estado", "OK");
-            // VULNERABILIDAD: se devuelve el contenido completo de la respuesta interna
             respuesta.put("contenido", cuerpo);
             respuesta.put("longitud", cuerpo != null ? cuerpo.length() : 0);
         } catch (Exception error) {
             respuesta.put("url", url);
             respuesta.put("estado", "ERROR");
-            // VULNERABILIDAD: se filtra el detalle del error, que revela la topologia interna
-            respuesta.put("error", error.getMessage());
+            // mensaje generico para no revelar detalles internos
+            respuesta.put("error", "no se pudo consultar la url");
         }
-
         return respuesta;
     }
 
-    /**
-     * VULNERABILIDAD (SSRF con metodo POST): misma vulnerabilidad que consultarUrl,
-     * pero permite enviar un cuerpo y cabeceras al servicio interno.
-     */
     public Map<String, Object> enviarPost(String url, Map<String, Object> cuerpo) {
+        if (!destinoPermitido(url)) {
+            return destinoNoPermitido(url);
+        }
         Map<String, Object> respuesta = new HashMap<>();
-
-        log.info("POST a URL externa solicitada por el cliente: {}", url);
-
+        log.info("post a url externa permitida");
         try {
             String resultado = cliente.postForObject(url, cuerpo, String.class);
             respuesta.put("url", url);
@@ -64,20 +90,17 @@ public class IntegracionServicio {
         } catch (Exception error) {
             respuesta.put("url", url);
             respuesta.put("estado", "ERROR");
-            respuesta.put("error", error.getMessage());
+            respuesta.put("error", "no se pudo enviar la peticion");
         }
-
         return respuesta;
     }
 
-    /**
-     * VULNERABILIDAD: verifica si un host responde, lo que sirve para escanear
-     * puertos y descubrir servicios internos de la red del contenedor.
-     */
     public Map<String, Object> verificarHost(String host, Integer puerto) {
         Map<String, Object> respuesta = new HashMap<>();
         String url = "http://" + host + ":" + puerto + "/";
-
+        if (!destinoPermitido(url)) {
+            return destinoNoPermitido(url);
+        }
         try {
             cliente.getForObject(url, String.class);
             respuesta.put("host", host);
@@ -87,9 +110,8 @@ public class IntegracionServicio {
             respuesta.put("host", host);
             respuesta.put("puerto", puerto);
             respuesta.put("abierto", false);
-            respuesta.put("error", error.getMessage());
+            respuesta.put("error", "no se pudo verificar el host");
         }
-
         return respuesta;
     }
 }
