@@ -8,11 +8,11 @@ server:
     session:
       cookie:
         name: PVSESSION
-        http-only: false
-        secure: false
-        same-site: lax
-      timeout: 30d
-      persistent: true
+        http-only: true
+        secure: true
+        same-site: strict
+      timeout: 30m
+      persistent: false
   tomcat:
     max-http-form-post-size: 50MB
 
