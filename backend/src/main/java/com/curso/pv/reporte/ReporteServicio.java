@@ -87,15 +87,15 @@ public class ReporteServicio {
     }
 
     /**
-     * VULNERABILIDAD: el reporte se construye con concatenacion de strings y se
-     * devuelve como HTML sin escapar. El nombre del filtro allows inyectar
-     * etiquetas y ejecutar scripts en el navegador (XSS).
+     * mitigacion v-05 (xss reflejado): el nombre del filtro y el estado se escapan
+     * con escaparHtml antes de meterlos en el html de esta forma un script enviado
+     * en el parametro ya no se ejecuta en el navegador
      */
     @Transactional(readOnly = true)
     public String exportarHtml(String nombreCliente, String estado) {
         StringBuilder html = new StringBuilder();
         html.append("<h2>Reporte de ventas</h2>");
-        html.append("<p>Filtro: cliente=").append(nombreCliente).append(", estado=").append(estado).append("</p>");
+        html.append("<p>Filtro: cliente=").append(escaparHtml(nombreCliente)).append(", estado=").append(escaparHtml(estado)).append("</p>");
         html.append("<table border='1'><tr><th>Folio</th><th>Total</th><th>Estado</th></tr>");
 
         String sql = "SELECT folio, total, estado FROM ventas "
@@ -114,6 +114,19 @@ public class ReporteServicio {
 
         html.append("</table>");
         return html.toString();
+    }
+
+    // mitigacion v-05 (xss): escapa los caracteres especiales de html para que el
+    // texto no se interprete como etiquetas ni scripts cuando se muestra en el navegador
+    private String escaparHtml(String texto) {
+        if (texto == null) {
+            return "";
+        }
+        return texto.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
     }
 
     /**
