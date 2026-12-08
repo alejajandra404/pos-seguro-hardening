@@ -4,6 +4,7 @@ import com.curso.pv.security.CodificadorEnClaro;
 import com.curso.pv.security.UsuariosDetailsService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -36,11 +37,15 @@ public class SecurityConfig {
                 // VULNERABILIDAD: se reutiliza la sesion existente sin validar su origen
                 .securityContext(contexto -> contexto.securityContextRepository(contextoRepositorio))
 
-                // VULNERABILIDAD: toda la API es publica, no hay control de acceso por rol
+                // mitigacion v-02: ya no toda la api es publica
+                // solo el login el registro y el chequeo de salud quedan abiertos
+                // las operaciones sensibles piden rol de administrador y el resto pide sesion iniciada
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/**").permitAll()
-                        .requestMatchers("/**").permitAll()
-                        .anyRequest().permitAll())
+                        .requestMatchers("/api/auth/login", "/api/auth/registro", "/api/salud").permitAll()
+                        .requestMatchers("/api/reportes/base-datos").hasAuthority("ROL_ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/ventas/*/anular").hasAuthority("ROL_ADMIN")
+                        .requestMatchers("/api/diagnostico", "/api/configuracion/**").hasAuthority("ROL_ADMIN")
+                        .anyRequest().authenticated())
 
                 // VULNERABILIDAD: HTTP Basic habilitado, las credenciales viajan en cada peticion
                 .httpBasic(basic -> { })
